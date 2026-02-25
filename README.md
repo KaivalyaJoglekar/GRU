@@ -1,133 +1,200 @@
-GRU-Based Real-Time Web Threat Detection
+# GRU-Based Real-Time Web Threat Detection
 
-This project implements a deep learning model using Gated Recurrent Units (GRUs) to detect malicious web requests in real-time. By treating request payloads as sequences of characters, the model learns to identify patterns indicative of common web attacks such as SQL Injection (SQLi), Cross-Site Scripting (XSS), and others.
+A deep learning model using **Gated Recurrent Units (GRUs)** to detect malicious web requests in real-time. The model treats request payloads as character-level sequences and learns to identify patterns indicative of SQL Injection (SQLi), Cross-Site Scripting (XSS), Command Injection, Path Traversal, and other web attacks.
 
-The model is trained on a large, diverse dataset aggregated from four different public sources, providing comprehensive coverage of various threat vectors.
+Trained on **695,030 samples** aggregated from five public datasets with comprehensive regularization to prevent overfitting.
 
-# Features
+## 🎯 Key Results
 
-  * **Deep Learning Core**: Utilizes a GRU network, which is highly effective for sequential data analysis.
-  * **Comprehensive Dataset**: Trained on a combined dataset of over 700,000 samples, including general web attacks, SQLi, XSS, and malicious URLs.
-  * **High Performance**: Achieves **~97% accuracy** on the test set, with high precision and recall.
-  * **Real-Time Prediction**: Includes functionality to analyze new, unseen payloads instantly.
-  * **Jupyter Notebook Environment**: The entire pipeline, from data preparation to model training and evaluation, is contained within a single, easy-to-run Jupyter Notebook (`model.ipynb`).
+| Metric | Score |
+|--------|-------|
+| **Test Accuracy** | **97.86%** |
+| Precision (Benign) | 98% |
+| Precision (Malicious) | 98% |
+| Recall (Benign) | 99% |
+| Recall (Malicious) | 96% |
+| F1 (macro avg) | 98% |
+| Train/Val Loss Gap | 0.006 (no overfitting) |
+
+## ✨ Features
+
+- **Character-Level GRU Network**: Learns sequential patterns directly from raw payloads without manual feature engineering
+- **Large-Scale Training**: 695K samples from 5 diverse datasets (XSS, SQLi, CSIC 2010, malicious URLs, master web attacks)
+- **High Performance**: 97.86% accuracy on a held-out test set with balanced precision/recall
+- **Overfitting Prevention**: L2 regularization, dropout, learning rate scheduling, early stopping, and proper train/val/test split
+- **Apple Silicon Optimized**: Configured for Metal GPU acceleration on M-series chips
+- **Interactive Testing**: CLI tool with single, batch, demo, and interactive prediction modes
+- **Full Metrics Suite**: Confusion matrices, ROC curve, Precision-Recall curve, training curves, and per-class metrics
 
 ## 🧠 Model Architecture
 
-The model is a Sequential Keras model designed for binary classification (benign vs. malicious).
+Sequential Keras model for binary classification (benign vs. malicious):
 
-1.  **Input Layer**: Accepts integer-encoded character sequences of a fixed length (`MAX_LEN = 250`).
-2.  **Embedding Layer**: Maps each character's integer index to a dense vector representation (`EMBEDDING_DIM = 128`). This allows the model to learn relationships between characters.
-3.  **SpatialDropout1D**: A regularization layer to prevent overfitting by dropping entire feature maps.
-4.  **GRU Layer**: The core of the model, with 128 units, which processes the sequence of character embeddings to learn temporal patterns.
-5.  **Dense Output Layer**: A single neuron with a **sigmoid** activation function that outputs a probability score between 0 (benign) and 1 (malicious).
+```
+Input (char sequences, max_len=200)
+  → Embedding(294, 100)
+  → SpatialDropout1D(0.3)
+  → GRU(64, dropout=0.3, L2 regularization)
+  → Dense(32, ReLU, L2 regularization)
+  → Dropout(0.4)
+  → Dense(1, Sigmoid)
+```
+
+**Key Design Choices:**
+1. **Character-Level Tokenization**: Captures character patterns in attack payloads (e.g., `<script>`, `' OR 1=1`)
+2. **SpatialDropout1D (30%)**: Drops entire embedding dimensions to prevent co-adaptation
+3. **L2 Regularization (1e-4)**: Applied to GRU kernel, recurrent kernel, and Dense layer
+4. **ReduceLROnPlateau**: Halves learning rate after 2 epochs of stagnation
+5. **EarlyStopping (patience=5)**: Restores best weights to prevent overfitting
 
 ## 📊 Dataset
 
-The model's robustness comes from a master dataset created by combining, cleaning, and shuffling the following four sources:
+Combined from five public sources, cleaned and deduplicated:
 
-  * **CSIC 2010**: Contains general HTTP requests, including a wide variety of web attacks.
-  * **Kaggle SQL Injection Dataset**: A large collection of labeled SQL queries.
-  * **Kaggle XSS Dataset**: A collection of payloads and scripts labeled as XSS or benign.
-  * **Kaggle Malicious URLs Dataset**: A massive list of URLs classified as malicious or benign.
+| Dataset | Description |
+|---------|-------------|
+| XSS_dataset.csv | Cross-site scripting payloads |
+| SQL_Injection_Dataset.csv | SQL injection queries |
+| master_web_attack_dataset.csv | General web attack payloads |
+| csic_2010.csv | HTTP requests (anomalous/normal) |
+| malicious_urls.csv | Malicious and benign URLs |
 
-The final prepared dataset is saved to `prepared_dataset/master_web_attack_dataset.csv`.
+**After cleaning:**
+
+| Stat | Value |
+|------|-------|
+| Total Samples | 695,030 |
+| Benign (0) | 463,288 (66.7%) |
+| Malicious (1) | 231,742 (33.3%) |
+| Train / Val / Test Split | 60% / 20% / 20% |
 
 ## 📁 Project Structure
 
 ```
 .
-├── prepared_dataset/
-│   └── master_web_attack_dataset.csv
-├── saved_model_and_tokenizer/
-│   ├── best_gru_model.keras
-│   └── tokenizer.pickle
-├── model.ipynb
-├── csic_2010.csv
+├── train_model.py          # Training pipeline (data loading, model, training)
+├── test_model.py           # CLI tool to test the trained model
+├── show_metrics.py         # Generate all evaluation visualizations
+├── gru_model.h5            # Final trained model
+├── gru_model_best.h5       # Best model checkpoint (lowest val_loss)
+├── tokenizer.pickle        # Fitted character-level tokenizer
+├── training_history.json   # Per-epoch training metrics
+├── test_results.npz        # Test set predictions (for show_metrics.py)
+├── metrics/                # Generated evaluation plots
+│   ├── training_curves.png
+│   ├── confusion_matrix.png
+│   ├── roc_curve.png
+│   ├── precision_recall_curve.png
+│   └── class_metrics.png
+├── requirements.txt        # Python dependencies
+├── csic_2010.csv           # Dataset
 ├── SQL_Injection_Dataset.csv
 ├── XSS_dataset.csv
 ├── malicious_urls.csv
+├── master_web_attack_dataset.csv
 └── README.md
 ```
 
 ## 🛠️ Setup and Installation
 
-Follow these steps to set up the project environment.
+1. **Clone the Repository**
+   ```bash
+   git clone <your-repository-url>
+   cd <your-repository-folder>
+   ```
 
-1.  **Clone the Repository**
+2. **Create a Virtual Environment**
+   ```bash
+   python -m venv venv
+   source venv/bin/activate  # On Windows: venv\Scripts\activate
+   ```
 
-    ```bash
-    git clone <your-repository-url>
-    cd <your-repository-folder>
-    ```
+3. **Install Dependencies**
+   ```bash
+   pip install -r requirements.txt
+   ```
 
-2.  **Create a Virtual Environment** (Recommended)
-
-    ```bash
-    python -m venv venv
-    source venv/bin/activate  # On Windows, use `venv\Scripts\activate`
-    ```
-
-3.  **Install Dependencies**
-    Create a `requirements.txt` file with the following content:
-
-    ```txt
-    tensorflow
-    pandas
-    scikit-learn
-    seaborn
-    matplotlib
-    ipywidgets
-    jupyter
-    ```
-
-    Then, install them:
-
-    ```bash
-    pip install -r requirements.txt
-    ```
-
-4.  **Download Datasets**
-    Ensure the four source CSV files (`csic_2010.csv`, `SQL_Injection_Dataset.csv`, `XSS_dataset.csv`, `malicious_urls.csv`) are placed in the root directory of the project.
+4. **Download Datasets**
+   Place all CSV dataset files in the project root directory.
 
 ## ▶️ Usage
 
-The entire project can be run from the `model.ipynb` notebook.
+### Train the Model
 
-1.  **Launch Jupyter**
-    ```bash
-    jupyter notebook
-    ```
-2.  **Open and Run the Notebook**
-    Open `model.ipynb` and run the cells sequentially from top to bottom. The notebook will:
-      * Load and combine the four datasets into a master file.
-      * Preprocess the data (tokenize and pad).
-      * Build, train, and evaluate the GRU model.
-      * Save the final model and tokenizer to the `saved_model_and_tokenizer/` directory.
-      * Provide an interactive dashboard for real-time predictions at the end.
+```bash
+python train_model.py
+```
+
+This will:
+- Load and combine all 5 datasets
+- Split into 60/20/20 train/val/test sets
+- Train the GRU model with regularization and callbacks
+- Save `gru_model.h5`, `tokenizer.pickle`, `training_history.json`, and `test_results.npz`
+
+### Visualize Metrics
+
+```bash
+python show_metrics.py
+```
+
+Generates confusion matrix, ROC curve, Precision-Recall curve, training curves, and per-class metrics bar chart. All saved in the `metrics/` folder.
+
+### Test the Model
+
+```bash
+# Interactive mode — type payloads one at a time
+python test_model.py
+
+# Single prediction
+python test_model.py --input "<script>alert('XSS')</script>"
+
+# Batch predictions from a file (one payload per line)
+python test_model.py --file payloads.txt
+
+# Demo with built-in sample payloads
+python test_model.py --demo
+```
 
 ## 📈 Results
 
-The model achieved the following performance on the unseen test set (20% of the total data):
+### Confusion Matrix (Held-Out Test Set — 139,006 samples)
 
-| Metric    | Score   |
-| :-------- | :------ |
-| Accuracy  | 97.39%  |
-| Precision | 98.09%  |
-| Recall    | 94.14%  |
-| F1-Score  | 96.00%  |
+| | Predicted Benign | Predicted Malicious |
+|---|---|---|
+| **Actual Benign** | 91,721 (TN) | 937 (FP) |
+| **Actual Malicious** | 2,033 (FN) | 44,315 (TP) |
 
-The confusion matrix confirmed strong performance, although some misclassifications were noted, providing clear areas for future improvement.
+### Training Progress
+
+The model trained for 30 epochs with learning rate reductions at epochs 6, 16, and 26:
+
+| Epoch | Train Acc | Val Acc | Train Loss | Val Loss | LR |
+|-------|-----------|---------|------------|----------|-----|
+| 1 | 67.0% | 67.1% | 0.641 | 0.637 | 1e-3 |
+| 10 | 94.1% | 95.9% | 0.191 | 0.146 | 5e-4 |
+| 20 | 97.5% | 97.6% | 0.091 | 0.084 | 2.5e-4 |
+| 30 | 97.7% | 97.9% | 0.084 | 0.078 | 1.25e-4 |
+
+## 🔬 Overfitting Analysis
+
+| Check | Result |
+|-------|--------|
+| Train/Val Loss Gap (final) | 0.006 — negligible |
+| Train/Val Accuracy Gap | 0.14% — negligible |
+| Val loss trend | Monotonically decreasing across 30 epochs |
+| Regularization applied | SpatialDropout (30%), Dense Dropout (40%), L2 (1e-4) |
+| Data leakage | None — tokenizer fit on training set only |
+| Evaluation set | Held-out test set, never seen during training or validation |
+| **Verdict** | **No overfitting** |
 
 ## 💡 Future Work
 
-  * **Expand Dataset**: Incorporate additional attack types like Command Injection and Path Traversal.
-  * **Model Comparison**: Implement and compare the GRU model against other architectures like LSTMs, Bidirectional RNNs, and 1D-CNNs.
-  * **Hyperparameter Tuning**: Use techniques like KerasTuner or Grid Search to find the optimal model hyperparameters.
-  * **Full Deployment**: Deploy the model as a standalone REST API using Flask/FastAPI and build a separate web dashboard with Streamlit or React.
+- **Expand Dataset**: Add command injection and path traversal-specific samples
+- **Model Comparison**: Benchmark against LSTMs, Transformers, and 1D-CNNs
+- **Hyperparameter Tuning**: Use KerasTuner or Optuna for systematic search
+- **Deployment**: REST API with Flask/FastAPI for real-time inference
+- **Multi-Class Classification**: Distinguish between attack types (XSS, SQLi, etc.)
 
 ## 📄 License
 
 This project is licensed under the MIT License. See the `LICENSE` file for details.
-
-

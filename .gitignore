@@ -1,9 +1,11 @@
 # Ignore virtual environment
 .venv/
+venv/
 
 # Ignore Python cache
 __pycache__/
 *.pyc
+.pytest_cache/
 
 # Ignore CSV files
 *.csv
@@ -11,4 +13,3 @@ __pycache__/
 # Ignore system files
 .DS_Store
 Thumbs.db
-git status
