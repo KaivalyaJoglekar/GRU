@@ -4,8 +4,6 @@ A deep learning model using **Bidirectional Gated Recurrent Units (GRUs)** to de
 
 Trained on a large-scale dataset aggregated from six sources (five public datasets plus augmented samples) with comprehensive regularization to prevent overfitting.
 
-> **Research Paper**: See [research_paper.md](research_paper.md) for a detailed technical write-up of the methodology, experiments, and analysis.
-
 ## 🎯 Key Results
 
 | Metric | Score |
@@ -100,7 +98,6 @@ Combined from six sources, cleaned and deduplicated:
 │   ├── training_dashboard.png
 │   └── epoch_metrics_table.txt
 ├── requirements.txt        # Python dependencies
-├── research_paper.md       # Detailed research paper
 ├── *.csv                   # Dataset files (see table above)
 └── README.md
 ```
